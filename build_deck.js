@@ -6,9 +6,35 @@ const pptxgen = require('pptxgenjs');
 const INK = 'E8E4D9';
 const MUTE = '7F8C82';
 const AMBER = 'E3B23C';
+const RULE = '2A3A38';
 const SERIF = 'Bookman Old Style';
 const MONO = 'Courier New';
 const BG = 'assets/bg_grain.jpg';
+
+// Public-domain plates in assets/, with the aspect ratio of each processed file.
+// Pictorial sources are kept positive and desaturated toward the deck palette;
+// documents and line art are inverted, so they read as microfilm negatives.
+const PLATES = {
+  stockingFrame: { path: 'assets/plate_1589_stocking_frame.jpg', ar: 1500 / 1184 },
+  luddite: { path: 'assets/plate_1812_luddite.jpg', ar: 1136 / 1500 },
+  captainSwing: { path: 'assets/plate_1830_captain_swing.jpg', ar: 1039 / 1500 },
+  swingLetter: { path: 'assets/plate_1830_swing_letter.jpg', ar: 600 / 451 },
+  rur: { path: 'assets/plate_1921_rur.jpg', ar: 566 / 316 },
+  metropolis: { path: 'assets/plate_1927_metropolis.jpg', ar: 1008 / 1328 },
+  headline1932: { path: 'assets/plate_1932_headline.jpg', ar: 1500 / 605 },
+  spitalfields: { path: 'assets/plate_1675_spitalfields.jpg', ar: 1500 / 1071 },
+  ricardo: { path: 'assets/plate_1821_ricardo.jpg', ar: 835 / 1500 },
+  keynes: { path: 'assets/plate_1930_keynes.jpg', ar: 1005 / 1500 },
+  lbj: { path: 'assets/plate_1964_lbj.jpg', ar: 1030 / 1500 },
+  wga: { path: 'assets/plate_2023_wga.jpg', ar: 608 / 607 },
+  amodei: { path: 'assets/plate_2025_amodei.jpg', ar: 937 / 1500 },
+  hinton: { path: 'assets/plate_2026_hinton.jpg', ar: 1500 / 1000 },
+};
+
+// Where no image can be licensed, the plate is the words themselves: the title
+// of the actual work, set in the deck's own type. A quotation, deliberately not
+// dressed up as a facsimile of a page nobody is allowed to reproduce.
+const PLATE_BG = '0A1113';
 
 const pres = new pptxgen();
 pres.layout = 'LAYOUT_WIDE'; // 13.33 x 7.5
@@ -88,7 +114,67 @@ function slideC(d) {
   return s;
 }
 
-const NOTE_LIC = 'No third-party images are embedded in this deck: the network policy of the build environment blocked image hosts, so image slides use the deliberate full-width typographic treatment. Background grain texture and all charts were generated for this deck (own work) and are embedded as local files.';
+// Fit a plate inside a box, centred, and rule a border round the image itself.
+function addPlate(s, plate, box) {
+  const boxAr = box.w / box.h;
+  const w = plate.ar >= boxAr ? box.w : box.h * plate.ar;
+  const h = plate.ar >= boxAr ? box.w / plate.ar : box.h;
+  const x = box.x + (box.w - w) / 2;
+  const y = box.y + (box.h - h) / 2;
+  s.addImage({ path: plate.path, x, y, w, h });
+  s.addShape(pres.ShapeType.rect, {
+    x, y, w, h, fill: { color: '000000', transparency: 100 }, line: { color: RULE, width: 0.75 },
+  });
+  return { x, y, w, h };
+}
+
+// A typographic plate: what kind of thing it is, its title, who published it, when.
+function addQuotePlate(s, q, box) {
+  s.addShape(pres.ShapeType.rect, {
+    x: box.x, y: box.y, w: box.w, h: box.h, fill: { color: PLATE_BG }, line: { color: RULE, width: 0.75 },
+  });
+  s.addText(q.kind.toUpperCase(), {
+    x: box.x + 0.35, y: box.y + 0.42, w: box.w - 0.7, h: 0.32, margin: 0,
+    fontFace: MONO, fontSize: 9, color: MUTE, charSpacing: 3, align: 'center',
+  });
+  s.addText(q.title, {
+    x: box.x + 0.42, y: box.y + 1.0, w: box.w - 0.84, h: box.h - 2.2, margin: 0,
+    fontFace: SERIF, bold: true, fontSize: q.size || 25, color: INK,
+    align: 'center', valign: 'middle', lineSpacing: (q.size || 25) * 1.32,
+  });
+  s.addText(q.pub, {
+    x: box.x + 0.35, y: box.y + box.h - 1.0, w: box.w - 0.7, h: 0.34, margin: 0,
+    fontFace: MONO, fontSize: 10.5, color: AMBER, charSpacing: 1.5, align: 'center',
+  });
+  s.addText(q.date.toUpperCase(), {
+    x: box.x + 0.35, y: box.y + box.h - 0.62, w: box.w - 0.7, h: 0.32, margin: 0,
+    fontFace: MONO, fontSize: 9, color: MUTE, charSpacing: 2, align: 'center',
+  });
+  return box;
+}
+
+// ---------- Layout P: plate one side, year/text the other ----------
+// d.plate = an image from PLATES, or d.quote = a typographic plate.
+function slideP(d) {
+  const s = newSlide();
+  const imgBox = { x: d.imgLeft ? 0.6 : 7.45, y: 1.05, w: 5.3, h: 4.55 };
+  const tx = d.imgLeft ? 6.55 : 0.6;
+  s.addText(d.year, { x: tx, y: 0.58, w: 6.2, h: 1.15, margin: 0, fontFace: MONO, bold: true, fontSize: 58, color: AMBER });
+  s.addText(d.label, { x: tx + 0.03, y: 1.74, w: 6.15, h: 0.4, margin: 0, fontFace: MONO, fontSize: 10.5, color: MUTE, charSpacing: 2 });
+  s.addText(d.head, { x: tx, y: 2.2, w: 6.2, h: 1.15, margin: 0, fontFace: SERIF, bold: true, fontSize: 23, color: INK });
+  s.addText(d.para, { x: tx, y: 3.42, w: 6.2, h: 2.05, margin: 0, fontFace: SERIF, fontSize: 13, color: INK, lineSpacing: 20 });
+  s.addText(d.num, { x: tx, y: 5.46, w: 6.2, h: 0.62, margin: 0, fontFace: MONO, bold: true, fontSize: d.bigNum ? 40 : 26, color: AMBER });
+  s.addText(d.numCap.toUpperCase(), { x: tx + 0.03, y: 6.08, w: 6.1, h: 0.5, margin: 0, fontFace: MONO, fontSize: 9, color: MUTE, charSpacing: 1 });
+  const r = d.quote ? addQuotePlate(s, d.quote, imgBox) : addPlate(s, d.plate, imgBox);
+  if (d.cap) {
+    s.addText(d.cap, { x: imgBox.x, y: r.y + r.h + 0.1, w: imgBox.w, h: 0.5, margin: 0, fontFace: MONO, fontSize: 8, color: MUTE, align: 'center', lineSpacing: 11 });
+  }
+  srcLine(s, d.srcText, d.srcUrl, { x: tx, w: 6.2 });
+  if (d.notes) s.addNotes(d.notes);
+  return s;
+}
+
+const NOTE_LIC = 'Every embedded image is public domain or CC0, sourced from Wikimedia Commons and the Library of Congress (Chronicling America), and captioned on its slide. Material still in copyright (the 1928 NYT page, the 1961 Time cover, the 1978 BBC still) is linked rather than reproduced. Background grain texture and all charts were generated for this deck (own work).';
 
 // ============ 1 · TITLE ============
 {
@@ -103,30 +189,36 @@ const NOTE_LIC = 'No third-party images are embedded in this deck: the network p
 }
 
 // ============ 2 · 1589 ============
-slideA({
+slideP({
   year: '1589', label: 'CROWN PATENT REFUSED',
   head: 'The Queen turns down the stocking frame',
   para: 'Elizabeth I declines to patent William Lee’s knitting machine — by tradition, for fear it would beggar the kingdom’s hand knitters. The story was recorded long after the event and may be embellished. The pattern it set was not.',
   num: 'FIRST', numCap: 'recorded refusal of a machine on employment grounds · tradition, possibly embellished',
+  plate: PLATES.stockingFrame, imgLeft: true,
+  cap: 'The stocking frame, front and end elevations.\nWikimedia Commons, CC0 · shown as a film negative',
   srcText: 'en.wikipedia.org/wiki/William_Lee_(inventor)', srcUrl: 'https://en.wikipedia.org/wiki/William_Lee_(inventor)',
   notes: 'The refusal story comes from later tradition (the quotation usually given is not contemporaneous) — flagged on the slide as required.',
 });
 
 // ============ 3 · 1675 ============
-slideB({
+slideP({
   year: '1675', label: 'LONDON · SPITALFIELDS',
   head: 'Silk weavers destroy the engine looms',
   para: 'Weavers roam the city for three nights, smashing the new ribbon engine looms and burning them in the streets. Machine breaking as organised protest is not a Luddite invention. It is already here — 136 years before the first Luddite attack.',
   num: '136 YRS', numCap: 'before the first Luddite attack',
+  plate: PLATES.spitalfields,
+  cap: 'The trade being defended: inside a Spitalfields silk weaver’s shop.\nWellcome Collection via Wikimedia Commons, CC BY 4.0 · colour adjusted',
   srcText: 'historycooperative.org · machine-breaking in England and France', srcUrl: 'https://historycooperative.org/journal/machine-breaking-in-england-and-france-during-the-age-of-revolution/',
 });
 
 // ============ 4 · 1811 ============
-slideA({
+slideP({
   year: '1811', label: 'NOTTINGHAMSHIRE · MARCH',
   head: 'Raiders smash the knitting frames at Arnold',
   para: 'The attacks spread across Nottinghamshire, Yorkshire and Lancashire over five years. These were skilled men, not vandals. They were not against technology in general — they were against machines used to cut their pay rates.',
   num: '5 YEARS', numCap: 'of organised frame-breaking, 1811–1816',
+  plate: PLATES.luddite,
+  cap: '‘The Leader of the Luddites’, hand-coloured etching,\npublished by Walker & Knight, May 1812 · public domain',
   srcText: 'en.wikipedia.org/wiki/Luddite', srcUrl: 'https://en.wikipedia.org/wiki/Luddite',
 });
 
@@ -140,20 +232,24 @@ slideC({
 });
 
 // ============ 6 · 1821 ============
-slideB({
+slideP({
   year: '1821', label: 'POLITICAL ECONOMY GIVES GROUND',
   head: 'Ricardo reverses himself',
   para: 'David Ricardo adds a chapter, ‘On Machinery’, to the third edition of his Principles — and reverses his own position. The workers’ belief that machinery can damage them, he writes, is not prejudice but sound economics. Neither side quotes this today.',
   num: '3RD ED.', numCap: 'the chapter appears only in 1821',
+  plate: PLATES.ricardo, imgLeft: true,
+  cap: 'David Ricardo, engraved by W. Holl.\nLibrary of Congress via Wikimedia Commons · public domain',
   srcText: 'econlib.org/library/Ricardo/ricP.html', srcUrl: 'https://www.econlib.org/library/Ricardo/ricP.html',
 });
 
 // ============ 7 · 1830 ============
-slideA({
+slideP({
   year: '1830', label: 'KENT · 28 AUGUST',
   head: 'Captain Swing breaks the threshing machines',
   para: 'Farm workers destroy a threshing machine at Lower Hardres. The revolt spreads across southern and eastern England — the largest civil disturbance of the 19th century. The threatening letters are signed ‘Captain Swing’, a man who never existed.',
   num: '100+', numCap: 'threshing machines destroyed in East Kent by the third week of October',
+  plate: PLATES.captainSwing, imgLeft: true,
+  cap: '‘An Original Portrait of Captain Swing’, 1830: a man built\nfrom tar, turpentine and gunpowder. British Museum · public domain',
   srcText: 'aeaweb.org · ‘Kill the machines’', srcUrl: 'https://www.aeaweb.org/research/thresher-machine-england-civil-revolt',
 });
 
@@ -174,94 +270,115 @@ slideA({
     s.addText(c[0], { x: x0 + i * cw, y: 3.85, w: cw, h: 0.5, margin: 0, fontFace: MONO, bold: true, fontSize: 22, color: AMBER, align: 'center' });
     s.addText(c[1], { x: x0 + i * cw, y: 4.35, w: cw, h: 0.35, margin: 0, fontFace: MONO, fontSize: 9, color: MUTE, charSpacing: 1, align: 'center' });
   });
+  const lr = addPlate(s, PLATES.swingLetter, { x: 0.87, y: 4.98, w: 2.15, h: 1.5 });
+  s.addText('THREATENING LETTER SIGNED ‘SWING’ · PUBLIC DOMAIN', {
+    x: 0.87, y: lr.y + lr.h + 0.08, w: 2.15, h: 0.3, margin: 0, fontFace: MONO, fontSize: 7.5, color: MUTE, align: 'center',
+  });
   s.addText('A direct line runs from English machine breaking to Australian settlement: 481 men shipped out for defending their winter wages against a machine. For an Australian audience, this panic is not foreign history — it is founding stock.', {
-    x: 2.95, y: 5.05, w: 7.43, h: 1.45, margin: 0, fontFace: SERIF, fontSize: 13.5, color: INK, lineSpacing: 21,
+    x: 3.35, y: 5.05, w: 7.05, h: 1.45, margin: 0, fontFace: SERIF, fontSize: 13.5, color: INK, lineSpacing: 21,
   });
   srcLine(s, 'en.wikipedia.org/wiki/Swing_Riots', 'https://en.wikipedia.org/wiki/Swing_Riots', { x: 0.6, w: 12.13, y: 6.68, align: 'center' });
   s.addNotes('Nearly 2,000 tried; 252 sentenced to death, 19 actually hanged; 644 imprisoned; 481 transported.');
 }
 
 // ============ 9 · 1921 ============
-slideB({
+slideP({
   year: '1921', label: 'PRAGUE · NATIONAL THEATRE',
   head: 'R.U.R. gives the panic its word',
   para: 'Karel Čapek’s play gives the world ‘robot’. The plot is not about unemployment — the robots wipe out humanity. Both halves of every later machine panic, the jobs argument and the extinction argument, arrive together in this one play.',
   num: 'BOTH', numCap: 'fears — jobs and extinction — first appear here at once',
+  plate: PLATES.rur,
+  cap: 'The robots of Rossum’s Universal Robots on stage, 1921.\nWikimedia Commons · public domain',
   srcText: 'gutenberg.org/ebooks/59112', srcUrl: 'https://www.gutenberg.org/ebooks/59112',
 });
 
 // ============ 10 · 1928 ============
-slideA({
+slideP({
   year: '1928', label: 'NEW YORK TIMES · 26 FEBRUARY',
   head: '‘March of the Machine Makes Idle Hands’',
   para: 'Evans Clark’s feature brings the argument to the American front page in its modern shape: output rising, employment flat, and a named mechanism for permanent job loss. Every automation story since has kept this structure.',
-  num: 'PAGE 1', numCap: 'the argument reaches the American press in its modern form · image © NYT — not embedded',
+  num: 'PAGE 1', numCap: 'the argument reaches the American press in its modern form',
+  plate: PLATES.metropolis, imgLeft: true,
+  cap: 'The machine city as the same moment imagined it: Boris Bilinski’s\nposter for Metropolis, 1927 · public domain. The NYT page is linked, not shown.',
   srcText: 'timesmachine.nytimes.com · 1928/02/26', srcUrl: 'https://timesmachine.nytimes.com/timesmachine/1928/02/26/issue.html',
-  notes: 'The TimesMachine page image is still in copyright, so it is not embedded; the slide uses the typographic treatment instead. Link opens the issue for subscribers.',
+  notes: 'The TimesMachine scan is not embedded; the plate is Bilinski’s 1927 Metropolis poster, captioned as such so it is not mistaken for the NYT page. Link opens the issue for subscribers.',
 });
 
 // ============ 11 · 1930 ============
-slideC({
+slideP({
   year: '1930', label: 'KEYNES',
-  big: '15 HOURS', bigSize: 88,
   head: '‘Technological unemployment’ gets its name',
   para: 'Keynes popularises the phrase in Economic Possibilities for our Grandchildren, calls the disease a temporary phase of maladjustment, and predicts a 15-hour working week for his grandchildren. Right about the growth. Wrong about the hours.',
+  num: '15 HOURS', numCap: 'the working week he predicted for the 2030s', bigNum: true,
+  plate: PLATES.keynes,
+  cap: 'Keynes as the press of the moment drew him: caricature by Bagaría,\nEl Sol, 11 June 1930 · public domain · shown as a film negative',
   srcText: 'en.wikipedia.org · Economic Possibilities for our Grandchildren', srcUrl: 'https://en.wikipedia.org/wiki/Economic_Possibilities_for_our_Grandchildren',
 });
 
 // ============ 12 · 1932 ============
-slideA({
+slideP({
   year: '1932', label: 'NEW YORK · TECHNOCRACY INC.',
   head: 'The engineers propose to replace the price system',
   para: 'Howard Scott’s movement argues the price system cannot survive mechanisation and should give way to engineers issuing energy credits. At the worst point of the Depression it gets serious press for about eighteen months — then collapses.',
   num: '18 MO.', numCap: 'from front page to footnote',
+  plate: PLATES.headline1932,
+  cap: 'Front page, The Butler County Press (Hamilton, Ohio), 10 June 1932.\nLibrary of Congress, Chronicling America · public domain',
   srcText: 'en.wikipedia.org/wiki/Technocracy_movement', srcUrl: 'https://en.wikipedia.org/wiki/Technocracy_movement',
 });
 
 // ============ 13 · 1961 ============
-slideB({
+slideP({
   year: '1961', label: 'TIME · 24 FEBRUARY',
   head: '‘The Automation Jobless’',
   para: 'The post-war automation scare peaks. Congress holds hearings; unions bargain displacement clauses into their contracts. Within five years, US unemployment is below four per cent. The scare does not so much end as evaporate.',
-  num: '<4%', numCap: 'US unemployment within five years · cover © Time — not embedded',
+  num: '<4%', numCap: 'US unemployment within five years',
+  quote: { kind: 'Cover story', title: 'The Automation Jobless', pub: 'TIME', date: '24 February 1961', size: 30 },
   srcText: 'content.time.com · cover, 24 Feb 1961', srcUrl: 'https://content.time.com/time/covers/0,16641,19610224,00.html',
-  notes: 'The 1961 Time cover is still in copyright and is not embedded; typographic treatment used instead.',
+  notes: 'The 1961 Time cover is still in copyright, so the plate quotes the title rather than reproducing the cover. Link opens the cover at Time.',
 });
 
 // ============ 14 · 1964 ============
-slideA({
+slideP({
   year: '1964', label: 'WASHINGTON',
   head: 'The Triple Revolution reaches the White House',
   para: 'A memorandum to President Johnson argues that automation has broken the link between jobs and income, and proposes a guaranteed income. Every modern universal basic income case made on AI grounds descends directly from this document.',
   num: 'FIRST', numCap: 'national UBI proposal made on automation grounds',
+  plate: PLATES.lbj, imgLeft: true,
+  cap: 'Lyndon B. Johnson, official White House portrait, 1964.\nWhite House photograph · public domain',
   srcText: 'en.wikipedia.org/wiki/The_Triple_Revolution', srcUrl: 'https://en.wikipedia.org/wiki/The_Triple_Revolution',
 });
 
 // ============ 15 · 1978 ============
-slideC({
+slideP({
   year: '1978', label: 'BBC HORIZON · 31 MARCH',
-  big: 'NOW THE CHIPS\nARE DOWN', bigSize: 54,
   head: 'The fear moves from the factory to the office',
   para: 'One documentary sets off a real policy panic in Britain. Government studies on microelectronics and employment follow, and ‘chip’ becomes tabloid shorthand for redundancy. White-collar work is now inside the blast radius.',
+  num: 'OFFICE', numCap: 'the sector the programme named as next', bigNum: true,
+  quote: { kind: 'Television documentary', title: 'Now the Chips Are Down', pub: 'BBC HORIZON', date: '31 March 1978', size: 30 },
   srcText: 'en.wikipedia.org · Now the Chips Are Down', srcUrl: 'https://en.wikipedia.org/wiki/Now_the_Chips_Are_Down',
-  notes: 'BBC programme still is in copyright and not embedded.',
+  notes: 'The programme still is in copyright, so the plate quotes the title rather than reproducing a frame.',
 });
 
 // ============ 16 · 1995 ============
-slideB({
+slideP({
   year: '1995', label: 'JEREMY RIFKIN',
   head: 'The End of Work',
   para: 'Rifkin argues information technology is ending mass employment for good — across farming, factories and services at the same time. The book is a global bestseller. US employment then grows by more than twenty million over the following decade.',
   num: '+20M', numCap: 'US jobs added in the decade after publication',
+  quote: { kind: 'Book', title: 'The End of Work', pub: 'JEREMY RIFKIN', date: '1995', size: 32 },
   srcText: 'bls.gov/ces', srcUrl: 'https://www.bls.gov/ces/',
 });
 
 // ============ 17 · 2013 ============
-slideC({
+slideP({
   year: '2013', label: 'OXFORD MARTIN SCHOOL',
-  big: '47%', bigSize: 120,
   head: 'The most quoted number in the genre',
   para: 'Frey and Osborne estimate 47 per cent of US employment sits in the high-risk category for computerisation. The method rates whole occupations as automatable — a modelling choice that will matter enormously three years later.',
+  num: '47%', numCap: 'of US jobs rated high risk of computerisation', bigNum: true,
+  quote: {
+    kind: 'Working paper', title: 'The Future of Employment:\nHow Susceptible Are Jobs to Computerisation?',
+    pub: 'FREY & OSBORNE · OXFORD MARTIN', date: 'September 2013', size: 20,
+  },
   srcText: 'oxfordmartin.ox.ac.uk · The Future of Employment', srcUrl: 'https://www.oxfordmartin.ox.ac.uk/publications/the-future-of-employment',
 });
 
@@ -293,20 +410,24 @@ slideC({
 }
 
 // ============ 19 · 2023 ============
-slideA({
+slideP({
   year: '2023', label: 'THE GENERATIVE TURN',
   head: 'The two 1921 fears reunite',
   para: 'Goldman Sachs counts 300 million jobs exposed to generative AI. Hinton leaves Google to speak freely. Most major lab leaders sign a one-sentence statement placing AI extinction risk beside pandemics and nuclear war. Hollywood writers and actors strike partly over AI terms.',
   num: '300M', numCap: 'jobs exposed to generative AI · Goldman Sachs estimate',
+  plate: PLATES.wga,
+  cap: 'The 1811 argument on a 2023 picket line: Writers Guild strike, Los Angeles.\nPhoto David James Henry, Wikimedia Commons, CC BY-SA 4.0 · colour adjusted',
   srcText: 'safe.ai · Statement on AI Risk', srcUrl: 'https://safe.ai/work/statement-on-ai-risk',
 });
 
 // ============ 20 · 2025 ============
-slideB({
+slideP({
   year: '2025', label: 'ANTHROPIC · MAY',
   head: 'The vendor issues the warning',
   para: 'Dario Amodei says AI could remove half of all entry-level white-collar jobs and push unemployment toward twenty per cent. It is the first time a warning in that register comes from the head of a company selling the technology.',
   num: '50/20', numCap: '50% of entry-level white-collar jobs · 20% unemployment',
+  plate: PLATES.amodei, imgLeft: true,
+  cap: 'Dario Amodei, 2023. Photo UK Prime Minister’s Office,\nWikimedia Commons, CC BY 2.0 · colour adjusted',
   srcText: 'axios.com · 28 May 2025', srcUrl: 'https://www.axios.com/2025/05/28/ai-jobs-white-collar-bloodbath-anthropic-dario-amodei',
 });
 
@@ -340,11 +461,13 @@ slideB({
 }
 
 // ============ 22 · 2026 — Hinton ============
-slideA({
+slideP({
   year: '2026', label: 'GEOFFREY HINTON · CNN',
   head: '‘It will be able to replace many, many jobs’',
   para: 'Call-centre work is already going, Hinton says, and the length of task AI can finish doubles roughly every seven months — from a minute of coding toward projects lasting months. The industrial revolution made strength irrelevant. This one, he says, targets intelligence.',
   num: '×2 / 7MO', numCap: 'task length AI can complete, doubling time',
+  plate: PLATES.hinton,
+  cap: 'Geoffrey Hinton, Nobel Lectures, 2024. Photo Jay Dixit,\nWikimedia Commons, CC BY-SA 4.0 · colour adjusted',
   srcText: 'fortune.com · Hinton’s 2026 prediction', srcUrl: 'https://fortune.com/2025/12/28/geoffrey-hinton-godfather-of-ai-2026-prediction-human-worker-replacement/',
   notes: 'CNN State of the Union, aired 28 December 2025, framed as his predictions for 2026.',
 });
@@ -376,11 +499,15 @@ slideA({
 }
 
 // ============ 24 · 2026 — the dissent ============
-slideB({
+slideP({
   year: '2026', label: 'THE DISSENT · SAME DATA',
   head: 'The rebuttal, quietly, again',
   para: 'Bank of America’s economists reject an AI jobs apocalypse: productivity gains grow the economy rather than shrink it. A Yale economist argues general AI will leave most work alone, because automating it is not worth the compute. As in 2016, the rebuttal gets a fraction of the coverage.',
   num: '60%', numCap: 'of today’s jobs did not exist in 1940 · BofA',
+  quote: {
+    kind: 'Research note', title: '‘60% of today’s jobs\ndid not exist in 1940’',
+    pub: 'BANK OF AMERICA', date: 'reported May 2026', size: 24,
+  },
   srcText: 'fortune.com · BofA on the AI apocalypse', srcUrl: 'https://fortune.com/2026/05/04/ai-job-apocalypse-bank-of-america-60-percent-jobs-didnt-exist-1940/',
   notes: 'BofA note covered May 2026; Yale = Pascual Restrepo, Fortune, 4 April 2026: most work is ‘not important enough to be automated’. Spring 2026, while the Challenger data circulated.',
 });
